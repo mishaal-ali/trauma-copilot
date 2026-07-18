@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Trauma Copilot</title>
+<style>
+  :root{
+    --bg:#0d1117;--panel:#161b22;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+    --red:#f85149;--amber:#d29922;--green:#3fb950;--blue:#58a6ff;--purple:#bc8cff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif;height:100vh;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--panel)}
+  header h1{font-size:17px;font-weight:700}
+  header h1 span{color:var(--red)}
+  .badge{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--border);color:var(--dim)}
+  #startBtn{margin-left:auto;background:var(--red);color:#fff;border:0;padding:8px 18px;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer}
+  #startBtn:disabled{opacity:.4;cursor:default}
+  main{flex:1;display:grid;grid-template-columns:1fr 1.25fr 340px;gap:10px;padding:10px;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;min-height:0}
+  .panel h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:10px 12px;border-bottom:1px solid var(--border)}
+  .scroll{flex:1;overflow-y:auto;padding:10px 12px}
+  /* transcript */
+  .tline{margin-bottom:8px;animation:fade .3s}
+  .tline .spk{font-weight:700;font-size:11px;margin-right:6px}
+  .spk.EMS{color:var(--amber)} .spk.MD{color:var(--blue)}
+  /* agent panel */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 0}
+  .card{border:1px solid var(--border);border-radius:8px;padding:10px;transition:border-color .3s}
+  .card.met{border-color:var(--red);box-shadow:0 0 12px rgba(248,81,73,.25)}
+  .card.confirmed{border-color:var(--green)}
+  .card h3{font-size:13px;display:flex;justify-content:space-between;align-items:center}
+  .score{font-size:11px;color:var(--dim)}
+  .crit{font-size:12px;margin-top:6px;display:flex;gap:6px;align-items:baseline}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--border);flex:none;position:relative;top:1px}
+  .dot.met{background:var(--red)} .dot.unknown{background:var(--border)} .dot.known{background:var(--dim)}
+  .status{margin-top:8px;font-size:11px;font-weight:700}
+  .status.waiting{color:var(--amber)} .status.confirmed{color:var(--green)} .status.watch{color:var(--dim)}
+  .log .entry{margin-bottom:8px;font-size:12.5px;padding:7px 9px;border-radius:6px;background:#0d1117;border-left:3px solid var(--border);animation:fade .3s}
+  .entry.extract{border-left-color:var(--purple)} .entry.order{border-left-color:var(--green)}
+  .entry.call{border-left-color:var(--blue)} .entry.sms{border-left-color:var(--amber)}
+  .entry.staged{border-left-color:var(--dim)}
+  .entry .t{color:var(--dim);font-size:10px;margin-right:6px}
+  /* phone */
+  .phone{background:#000;border-radius:24px;border:2px solid #333;margin:10px auto;width:300px;flex:1;display:flex;flex-direction:column;max-height:calc(100% - 20px);overflow:hidden}
+  .phone .notch{height:22px;text-align:center;color:#666;font-size:10px;line-height:22px}
+  .msgs{flex:1;overflow-y:auto;padding:10px}
+  .bubble{background:#1c1c1e;border-radius:14px;padding:9px 11px;font-size:12.5px;margin-bottom:8px;animation:fade .3s}
+  .bubble.alert{background:#3a1214;border:1px solid var(--red)}
+  .bubble.me{background:#0a84ff;margin-left:40px}
+  .bubble .from{font-size:10px;color:var(--dim);margin-bottom:3px}
+  .confirmBtn{display:block;width:100%;margin-top:7px;background:var(--green);border:0;color:#000;font-weight:700;padding:7px;border-radius:7px;cursor:pointer}
+  .callcard{background:#0f2a1a;border:1px solid var(--green);border-radius:14px;padding:9px 11px;font-size:12px;margin-bottom:8px;animation:fade .3s}
+  .callcard .hd{font-weight:700;color:var(--green);margin-bottom:4px}
+  /* note drawer */
+  #noteWrap{border-top:1px solid var(--border);max-height:40%;display:none;flex-direction:column}
+  #note{overflow-y:auto;padding:10px 12px;font-size:12.5px;white-space:pre-wrap}
+  #signBtn{margin:8px 12px;background:var(--blue);border:0;color:#000;font-weight:700;padding:8px;border-radius:6px;cursor:pointer}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🩸 Trauma <span>Copilot</span></h1>
+  <span class="badge" id="modeBadge">idle</span>
+  <span class="badge">Trauma Bay 2</span>
+  <select id="caseSel" style="margin-left:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-size:13px"></select>
+  <button id="startBtn" style="margin-left:10px" onclick="start()">▶ Incoming Patient</button>
+</header>
+<main>
+  <div class="panel">
+    <h2>Ambient Transcript</h2>
+    <div class="scroll" id="transcript"></div>
+  </div>
+  <div class="panel">
+    <h2>Agent — Protocol Surveillance</h2>
+    <div class="cards" id="cards"></div>
+    <div class="scroll log" id="log"></div>
+    <div id="noteWrap">
+      <h2>Predrafted Note &amp; Plan</h2>
+      <div id="note"></div>
+      <button id="signBtn" onclick="signAll()">✍️ Review &amp; Sign All Staged Orders</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Physician Phone</h2>
+    <div class="phone">
+      <div class="notch">●●●</div>
+      <div class="msgs" id="msgs"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cards={};
+
+function protoCard(a){
+  let c=cards[a.protocol];
+  if(!c){
+    c=document.createElement('div');c.className='card';cards[a.protocol]=c;$('cards').appendChild(c);
+  }
+  const crits=a.criteria.map(x=>`
+    <div class="crit"><span class="dot ${x.met?'met':(x.known?'known':'unknown')}"></span>
+    <span>${x.name} <span style="color:var(--dim)">— ${x.value}</span></span></div>`).join('');
+  const st=c.dataset.confirmed==='1'?'<div class="status confirmed">✔ CONFIRMED — orders executed</div>'
+        :a.met?'<div class="status waiting">⚠ CRITERIA MET — awaiting physician confirmation</div>'
+        :'<div class="status watch">monitoring…</div>';
+  c.classList.toggle('met',a.met&&c.dataset.confirmed!=='1');
+  c.innerHTML=`<h3>${a.label}<span class="score">${a.score_name} ${a.score}/${a.max_score}</span></h3>${crits}${st}`;
+}
+
+function log(cls,html){
+  const d=document.createElement('div');d.className='entry '+cls;
+  d.innerHTML=`<span class="t">${new Date().toLocaleTimeString()}</span>${html}`;
+  $('log').appendChild(d);$('log').scrollTop=1e9;
+}
+
+function handle(e){
+  if(e.type==='transcript'){
+    const d=document.createElement('div');d.className='tline';
+    d.innerHTML=`<span class="spk ${e.speaker}">${e.speaker}</span>${e.line}`;
+    $('transcript').appendChild(d);$('transcript').scrollTop=1e9;
+  }
+  else if(e.type==='state'){
+    log('extract','🧠 Extracted: '+Object.entries(e.patch).map(([k,v])=>`<b>${k}</b>=${JSON.stringify(v)}`).join(', '));
+  }
+  else if(e.type==='assessment'){ protoCard(e); }
+  else if(e.type==='sms'){
+    log('sms',`📱 Alert sent to physician (${e.mode}) — ${e.protocol} confirmation request`
+      +(e.channel_error?` <span style="color:var(--red)">[${e.channel_error} — fell back to simulated]</span>`:''));
+    const b=document.createElement('div');b.className='bubble alert';
+    b.innerHTML=`<div class="from">Trauma Copilot${e.reminder?' · follow-up':''}</div>${e.body}
+      <div style="display:flex;gap:6px">
+      <button class="confirmBtn" onclick="confirmProto('${e.protocol}',this)">Y ${e.protocol}</button>
+      <button class="confirmBtn" style="background:var(--dim)" onclick="declineProto('${e.protocol}',this)">N ${e.protocol}</button></div>`;
+    $('msgs').appendChild(b);$('msgs').scrollTop=1e9;
+  }
+  else if(e.type==='confirmed'){
+    const c=cards[e.protocol];if(c){c.dataset.confirmed='1';c.classList.remove('met');c.classList.add('confirmed');
+      const s=c.querySelector('.status');if(s){s.className='status confirmed';s.textContent='✔ CONFIRMED — orders executed';}}
+  }
+  else if(e.type==='declined'){
+    log('staged',`❌ ${e.protocol} DECLINED by physician — no order placed`);
+    const c=cards[e.protocol];if(c){c.dataset.confirmed='1';c.classList.remove('met');c.style.opacity='.6';
+      const s=c.querySelector('.status');if(s){s.className='status watch';s.textContent='✖ DECLINED — no order placed';}}
+  }
+  else if(e.type==='order'){ log('order',`✅ ORDER PLACED: <b>${e.name}</b> — ${e.detail}`); }
+  else if(e.type==='call'){
+    log('call',`📞 Calling ${e.recipient}…`);
+    const b=document.createElement('div');b.className='callcard';
+    b.innerHTML=`<div class="hd">📞 Outbound call — ${e.recipient}</div>${e.script}`;
+    $('msgs').appendChild(b);$('msgs').scrollTop=1e9;
+  }
+  else if(e.type==='phys_update'){
+    log('extract',`📝 Physician update via text: “${e.text}” → chart fields: ${e.fields.join(', ')||'context'}`);
+    const me=document.createElement('div');me.className='bubble me';me.textContent=e.text;
+    $('msgs').appendChild(me);$('msgs').scrollTop=1e9;
+  }
+  else if(e.type==='phys_order'){
+    log('sms',`💬 Physician free-text order: “${e.text}” → ${e.order}`);
+    const me=document.createElement('div');me.className='bubble me';me.textContent=e.text;
+    $('msgs').appendChild(me);$('msgs').scrollTop=1e9;
+  }
+  else if(e.type==='outbound_text'){
+    log('call',`📟 Paging ${e.recipient} (${e.mode})`);
+    const b=document.createElement('div');b.className='callcard';
+    b.innerHTML=`<div class="hd">📟 Text — ${e.recipient}</div>${e.body}`;
+    $('msgs').appendChild(b);$('msgs').scrollTop=1e9;
+  }
+  else if(e.type==='staged_order'){ log('staged',`📋 Staged (no text sent): ${e.name} <span style="color:var(--dim)">[${e.category}]</span>`); }
+  else if(e.type==='note'){
+    $('noteWrap').style.display='flex';$('note').textContent=e.markdown;
+    log('order',e.refreshed?'📝 Draft note refreshed with physician update':'📝 Draft note & plan ready for review');
+  }
+  else if(e.type==='handoff'){
+    log('order',`📄 Handoff record generated — <a href="${e.url}" target="_blank" style="color:var(--blue)">open PDF</a>`
+      +(e.delivery&&e.delivery.mode==='telegram'?' · sent to Telegram':''));
+    const b=document.createElement('div');b.className='callcard';
+    b.innerHTML=`<div class="hd">📄 Nursing handoff record</div>Sent to charge RN + bedside RN. `
+      +`<a href="${e.url}" target="_blank" style="color:var(--green)">Open PDF</a>`;
+    $('msgs').appendChild(b);$('msgs').scrollTop=1e9;
+  }
+  else if(e.type==='done'){ $('modeBadge').textContent='complete'; $('startBtn').disabled=false; }
+}
+
+async function confirmProto(p,btn){
+  btn.disabled=true;btn.textContent='Sent ✓';
+  const me=document.createElement('div');me.className='bubble me';me.textContent='Y '+p;
+  $('msgs').appendChild(me);$('msgs').scrollTop=1e9;
+  await fetch('/confirm/'+p,{method:'POST'});
+}
+async function declineProto(p,btn){
+  btn.disabled=true;btn.textContent='Sent ✓';
+  const me=document.createElement('div');me.className='bubble me';me.textContent='N '+p;
+  $('msgs').appendChild(me);$('msgs').scrollTop=1e9;
+  await fetch('/decline/'+p,{method:'POST'});
+}
+
+async function signAll(){
+  $('signBtn').disabled=true;$('signBtn').textContent='✔ Signed — sending handoff…';
+  await fetch('/sign',{method:'POST'});
+  $('signBtn').textContent='✔ Signed · handoff sent';
+}
+
+async function start(){
+  $('startBtn').disabled=true;
+  $('transcript').innerHTML='';$('log').innerHTML='';$('msgs').innerHTML='';$('cards').innerHTML='';
+  for(const k in cards)delete cards[k];
+  $('noteWrap').style.display='none';
+  const r=await fetch('/start?case='+encodeURIComponent($('caseSel').value),{method:'POST'}).then(r=>r.json());
+  $('modeBadge').textContent=(r.mock_llm?'mock LLM':'Claude live')
+    +(r.telegram?(r.telegram_bot&&r.telegram_bot.ok?' · Telegram @'+r.telegram_bot.username
+      :' · Telegram ERROR: '+(r.telegram_bot?r.telegram_bot.error:'?'))
+    :(r.twilio?' · real SMS':' · simulated SMS'));
+}
+
+fetch('/cases').then(r=>r.json()).then(cs=>{
+  $('caseSel').innerHTML=cs.map(c=>`<option value="${c.id}">${c.label}</option>`).join('');
+});
+const es=new EventSource('/events');
+es.onmessage=ev=>handle(JSON.parse(ev.data));
+</script>
+</body>
+</html>

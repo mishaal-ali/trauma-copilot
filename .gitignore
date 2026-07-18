@@ -1,0 +1,8 @@
+.env
+handoff.pdf
+__pycache__/
+*.pyc
+.venv/
+venv/
+nohup.out
+.DS_Store

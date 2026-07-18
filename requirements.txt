@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+anthropic
+python-multipart
+reportlab  # handoff PDF generation
+twilio  # only needed if using real SMS
