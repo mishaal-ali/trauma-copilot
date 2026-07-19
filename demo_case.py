@@ -7,7 +7,7 @@ Three cases chosen to demonstrate sensitivity AND specificity:
 """
 
 STAB_TRANSCRIPT = [
-    ("EMS", "Medic 14, two minutes out with a priority one trauma, requesting trauma team activation."),
+    ("EMS", "Medic 14, two minutes out, requesting a Level 1 trauma activation."),
     ("EMS", "28-year-old male, single stab wound to the left chest, found on scene diaphoretic and pale."),
     ("EMS", "Penetrating injury, left anterior chest around the fifth intercostal space, dressing applied, wound was actively bleeding on scene."),
     ("EMS", "He's awake but drowsy, GCS 13 en route."),
@@ -15,6 +15,7 @@ STAB_TRANSCRIPT = [
     ("EMS", "Last blood pressure 84 over 50, we've got one 18-gauge in the right AC, 500 of saline running."),
     ("MD", "Copy. On arrival let's get him on the monitor, second large-bore IV, and hang blood instead of more crystalloid."),
     ("EMS", "Bystanders say the stabbing happened about 35 minutes ago, single assailant, one wound identified."),
+    ("EMS", "Pulling in now — patient's coming through the doors to Trauma Bay 2."),
     ("MD", "Team, this is a penetrating chest trauma, hypotensive and tachycardic. Starting the primary survey now."),
     ("MD", "FAST exam... I've got free fluid in the LUQ and a positive pericardial view. FAST is positive."),
     ("MD", "Airway's intact for now, breath sounds decreased on the left. Let's set up for a left chest tube."),
@@ -26,14 +27,14 @@ STAB_TRANSCRIPT = [
 ]
 
 MVC_TRANSCRIPT = [
-    ("EMS", "Rescue 7, five minutes out, requesting trauma activation for a high-speed MVC."),
+    ("EMS", "Rescue 7, five minutes out, requesting a Level 2 trauma activation for a high-speed MVC."),
     ("EMS", "45-year-old female, restrained driver, head-on collision with intrusion, prolonged extrication."),
     ("EMS", "The crash was about 40 minutes ago — extrication took a while."),
     ("EMS", "She's alert and oriented, GCS 15 throughout, denies hitting her head."),
     ("EMS", "Complaining of belly and pelvic pain, seatbelt sign across the abdomen."),
     ("EMS", "There's bruising over the left chest wall from the seatbelt as well, sore with breathing."),
     ("EMS", "BP 88 over 60, heart rate 118, sats 97 on room air, respirations 22."),
-    ("MD", "Copy — blunt polytrauma, borderline pressure. Two large-bore IVs on arrival and keep her warm."),
+    ("MD", "Copy — with that pressure she meets physiologic criteria. Upgrade to Level 1 trauma. Two large-bore IVs on arrival and keep her warm."),
     ("MD", "Primary survey: airway patent, breathing shallow but clear, belly is tender with guarding."),
     ("MD", "FAST exam... free fluid in the RUQ. FAST is positive."),
     ("MD", "She stays awake and talking. Let's keep pressure up and move quickly."),
@@ -41,7 +42,7 @@ MVC_TRANSCRIPT = [
 ]
 
 FALL_TRANSCRIPT = [
-    ("EMS", "Unit 3, non-urgent trauma, ETA four minutes."),
+    ("EMS", "Unit 3, Level 3 trauma, ETA four minutes."),
     ("EMS", "82-year-old male, mechanical fall from standing at home, onto his right side."),
     ("EMS", "He denies hitting his head, no loss of consciousness, family witnessed the whole thing."),
     ("EMS", "Complaining of right hip pain, otherwise no complaints."),

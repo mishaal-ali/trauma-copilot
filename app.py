@@ -148,7 +148,8 @@ async def decline(protocol: str):
 
 def handoff_summary() -> str:
     s = S.state
-    bits = [f"Incoming admission from {TRAUMA_BAY}: {s.age or '?'}yo {s.sex or ''}",
+    lvl = f"Level {s.trauma_level} trauma" if s.trauma_level else "trauma"
+    bits = [f"Incoming {lvl} admission from {TRAUMA_BAY}: {s.age or '?'}yo {s.sex or ''}",
             f"{s.mechanism_detail or s.mechanism or 'unknown mechanism'}"
             + (" + blunt head trauma" if "head" in s.blunt_injury_regions else "")]
     if s.head_injury or "head" in s.injury_regions:

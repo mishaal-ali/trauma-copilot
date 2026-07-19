@@ -67,7 +67,8 @@ def build_handoff_pdf(path: str, state, confirmed: list, bay: str):
     section("ADMISSION")
     mech = state.mechanism_detail or state.mechanism or "unknown mechanism"
     extra = " + blunt head trauma" if ("head" in state.blunt_injury_regions) else ""
-    line("Patient:", f"{state.age or '___'} yo {state.sex or '___'}")
+    line("Patient:", f"{state.age or '___'} yo {state.sex or '___'}     "
+                     f"Activation: {'Level ' + str(state.trauma_level) if state.trauma_level else '___'}")
     line("Reason for admission:", f"{mech}{extra}")
     line("Time of injury:", (f"~{state.minutes_since_injury} min before ED arrival"
                              if state.minutes_since_injury else "___ (verify)"))

@@ -1,61 +1,116 @@
 # 🩸 Trauma Copilot
 
-Agentic workflow for trauma resuscitation: an ambient transcript streams in, Claude
-extracts structured facts, **deterministic code** evaluates protocol criteria
-(MTP via ABC score, TXA via CRASH-2), and critical actions gate on a physician
-text confirmation before orders fire and calls go out. Non-critical orders are
-staged silently; a note + plan is predrafted for one-click sign.
+A trauma care coordination agent that listens from the first EMS call until the
+patient leaves the trauma bay. It executes time-critical protocols with
+physician approval, closes gaps in care before they become misses, and
+completes structured handoffs between the trauma team and the inpatient team.
 
-## Architecture (maps to Anthropic's "Building Effective Agents")
+## The problem
 
-- **Prompt chaining with gates**: transcript line → LLM extraction → deterministic
-  protocol check → human-in-the-loop gate (SMS confirm) → action.
-- **Routing**: critical (text + call) vs non-critical (staged, sign at computer).
-- **Safety story**: the LLM never decides eligibility — it only extracts facts.
-  Criteria math is auditable Python. Physician confirms every critical action.
+Trauma care is time-critical and coordination-heavy:
 
-## Run
+- TXA loses ~10% of its survival benefit for every 15 minutes of delay
+  (CRASH-2 pooled analysis)
+- Every minute of delay in massive transfusion delivery raises odds of death
+  by ~5% (PROPPR subanalysis, *J Trauma* 2017)
+- Communication failures — especially handoffs — contribute to up to 80% of
+  serious medical errors (Joint Commission)
 
-```bash
-cd trauma-copilot
-pip install -r requirements.txt
-export ANTHROPIC_API_KEY=sk-ant-...
-uvicorn app:app --port 8000
-# open http://localhost:8000, click "Incoming Patient"
+During a resuscitation, the physician's hands should be on the patient — but
+the tools of coordination (orders, pages, phone calls, documentation) live in
+a workstation across the room.
+
+## How it works
+
+```
+EMS radio / trauma bay audio
+        │  each utterance
+        ▼
+Claude — fact extraction        (facts only, never decisions)
+        ▼
+Patient state                   (vitals · mechanism · regions · times · activation level)
+        ▼
+Deterministic protocol engine   (ABC score → MTP · CRASH-2 → TXA ·
+        │                        region+severity rules → CT · GCS<8 → NSGY)
+        ├── criteria met → text physician → reply "Y"/"N" → orders placed,
+        │                  blood bank called, consultants paged
+        └── routine → orders staged for one-click signature
+        ▼
+Encounter end → gap assessment (undecided items chased until answered),
+draft note, nurse handoff pages + pre-populated charting PDF
 ```
 
-**Offline / wifi-died fallback:** `MOCK_LLM=1 uvicorn app:app --port 8000`
-(regex extraction tuned to the demo case — pixel-identical demo, no API).
+Design principles: the model extracts and drafts; deterministic, auditable
+rules decide protocol eligibility; the physician authorizes every critical
+action. The server runs locally.
 
-**Pacing:** `LINE_INTERVAL=3.5` seconds per transcript line.
+The interface shown in the browser is the *backstage* view. The physician-facing
+surface is a phone (texts, reply-to-confirm, free-text orders and updates) and
+the generated note.
 
-## Configuration
+## Quickstart
 
-Copy `.env.example` to `.env` and fill in what you have. `.env` is gitignored —
-credentials never enter the repo. Everything degrades gracefully: no API key →
-mock LLM; no Twilio creds (or a Twilio error mid-demo) → simulated SMS.
+1. Clone the repository and enter it:
+   ```bash
+   git clone https://github.com/mishaal-zimma/trauma-copilot.git
+   cd trauma-copilot
+   ```
+2. Install dependencies:
+   ```bash
+   python3 -m pip install --user -r requirements.txt
+   ```
+3. Create the config file:
+   ```bash
+   cp .env.example .env
+   ```
+4. Add an Anthropic API key to `.env` (`ANTHROPIC_API_KEY=...`).
+   Leave it blank to run in offline mock mode (regex extraction, no API calls).
+5. Start the server:
+   ```bash
+   python3 -m uvicorn app:app --port 8000
+   ```
+6. Open http://localhost:8000, choose a demo case, and click **▶ Incoming Patient**.
 
-## Real SMS (optional, ~10 min)
+`LINE_INTERVAL` in `.env` controls seconds between transcript lines.
 
-1. Sign up at twilio.com (free trial) → get a trial phone number
-2. Trial accounts can only text **verified** numbers — verify your cell under
-   Phone Numbers → Verified Caller IDs
-3. Put `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` (the Twilio
-   number), and `PHYSICIAN_PHONE` (your cell) in `.env`, restart the server
+## Real phone alerts via Telegram (optional)
 
-Outbound texts now hit your real phone (trial texts are prefixed with a Twilio
-notice). To confirm by *replying* "Y MTP" from your phone: `ngrok http 8000`,
-then set the Twilio number's SMS webhook to `https://<ngrok-url>/sms-reply`.
-The UI Confirm button always works regardless — use it as the demo fallback.
+1. In Telegram, message **@BotFather** → `/newbot` → copy the bot token
+2. Add `TELEGRAM_BOT_TOKEN=<token>` to `.env`
+3. Open the new bot in Telegram and press **Start** (or send any message)
+4. Restart the server — the header badge shows the connected bot
 
-## Contributing / License
+Alerts now arrive in Telegram. Replying works in natural language:
+`yes` / `yeah` / `y mtp` confirms, `no` / `n txa` declines, free text like
+`place orthopedics consult` places orders and pages the team, and clinical
+updates (e.g. `chest tube output 200`) are charted into the note. A Twilio SMS
+path is also included (`.env.example`); note that Twilio trial accounts block
+custom message bodies.
 
-MIT — see LICENSE. Prototype only; not a medical device (see LICENSE rider).
+## Demo cases
 
-## Demo case
+| Case | Fires | Demonstrates |
+|---|---|---|
+| 28M stabbing + head trauma | MTP, TXA, CT head, NSGY | Full arc: pre-arrival activation → GCS crash → handoff |
+| 45F high-speed MVC | MTP, TXA, CT chest/abd/pelvis | Blunt criteria; Level 2→1 upgrade; no false NSGY |
+| 82M ground-level fall | none | Specificity — no alerts for a stable patient |
 
-28M, single stab wound left chest, 35 min post-injury. Criteria accumulate live:
-MTP fires at ABC 2/4 (penetrating + HR 128), climbs to 4/4 with hypotension and
-positive FAST; TXA fires when the 3h window is established. All synthetic data.
+All patients are synthetic.
 
-⚠️ Hackathon prototype. Not a medical device; not for clinical use.
+## Safety design
+
+- Protocol eligibility is deterministic code, not model output; every criterion
+  is displayed with its source value
+- No critical action executes without explicit physician confirmation;
+  physician-initiated orders execute immediately (the physician *is* the authorization)
+- Unanswered alerts trigger follow-ups and an end-of-encounter gap assessment
+- All generated documents are marked DRAFT and require clinician verification
+- ABC and CRASH-2 are published criteria, but the implementations here are
+  demonstration simplifications and are **not clinically validated**
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+⚠️ **This is a hackathon prototype, not a medical device.** It is not FDA
+cleared or approved and must not be used to direct patient care.

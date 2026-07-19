@@ -10,6 +10,7 @@ from typing import Optional
 class PatientState:
     age: Optional[int] = None
     sex: Optional[str] = None
+    trauma_level: Optional[int] = None       # ACS tiered activation: 1 (full) | 2 (limited) | 3 (evaluation)
     mechanism: Optional[str] = None          # "penetrating" | "blunt"
     mechanism_detail: Optional[str] = None   # e.g. "stab wound left chest"
     sbp: Optional[int] = None
@@ -34,6 +35,9 @@ class PatientState:
                 continue
             if k == "mechanism_detail" and self.mechanism_detail:
                 continue  # first description wins
+            if k == "trauma_level" and self.trauma_level is not None:
+                setattr(self, k, min(self.trauma_level, int(v)))  # upgrades only (1 = highest)
+                continue
             if k in ("injuries", "interventions", "allergies", "injury_regions",
                      "blunt_injury_regions"):
                 for item in v:

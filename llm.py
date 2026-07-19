@@ -28,7 +28,10 @@ EXTRACT_SYSTEM = """You extract structured facts from a live trauma-bay transcri
 Return ONLY a JSON object (no prose, no markdown) with any of these keys you can
 confidently infer from the NEW line, given prior context. Omit unknown keys.
 
-age (int), sex ("male"|"female"), mechanism ("penetrating"|"blunt"),
+age (int), sex ("male"|"female"),
+trauma_level (int 1-3 — ACS tiered trauma team activation level, e.g.
+"Level 1 trauma activation" -> 1, "upgrade to Level 1" -> 1),
+mechanism ("penetrating"|"blunt"),
 mechanism_detail (str), sbp (int), dbp (int), hr (int), rr (int), spo2 (int),
 gcs (int), fast_positive (bool), minutes_since_injury (int),
 active_hemorrhage (bool), head_injury (bool),
@@ -141,6 +144,11 @@ def _mock_extract(line: str) -> dict:
     m = re.search(r"(\d+)[- ]?year[- ]?old", l)
     if m:
         out["age"] = int(m.group(1))
+    m = re.search(r"level\s*(1|2|3|one|two|three)\s*trauma|trauma\s*level\s*(1|2|3)"
+                  r"|upgrade\s*to\s*level\s*(1|2|3)", l)
+    if m:
+        raw = next(g for g in m.groups() if g)
+        out["trauma_level"] = {"one": 1, "two": 2, "three": 3}.get(raw, None) or int(raw)
     if "male" in l and "female" not in l:
         out["sex"] = "male"
     elif "female" in l:
@@ -221,8 +229,9 @@ def _mock_extract(line: str) -> dict:
 
 def _mock_note(state: dict, activated: list[str]) -> str:
     v = state
+    lvl = f"Level {v['trauma_level']} trauma activation. " if v.get('trauma_level') else ""
     return f"""## Trauma Note (DRAFT — unsigned)
-**HPI:** {v.get('age','?')}yo {v.get('sex','?')}, {v.get('mechanism_detail') or v.get('mechanism','unknown mechanism')}. Injury ~{v.get('minutes_since_injury','?')} min prior to arrival.
+**HPI:** {lvl}{v.get('age','?')}yo {v.get('sex','?')}, {v.get('mechanism_detail') or v.get('mechanism','unknown mechanism')}. Injury ~{v.get('minutes_since_injury','?')} min prior to arrival.
 
 **Primary survey:** Airway patent, breathing spontaneous [verify], circulation — hypotensive/tachycardic.
 **Vitals:** BP {v.get('sbp','?')}/{v.get('dbp','?')}, HR {v.get('hr','?')}, SpO2 {v.get('spo2','?')}%, GCS {v.get('gcs','?')}
